@@ -16,6 +16,7 @@ class _FakeClient(Neo4jClient):
     "MATCH (c:Company) REMOVE c.name",
     "MATCH (n) CALL apoc.create.node(['X'], {}) YIELD node RETURN node",
     "MERGE (c:Company {name: 'x'})",
+    "LOAD CSV FROM 'http://internal/secret' AS line RETURN line",
 ])
 def test_write_clauses_rejected(query):
     client = _FakeClient()
@@ -34,3 +35,29 @@ def test_read_queries_get_limit_appended_not_rejected(query):
         client.read_only_query(query)
     except AttributeError:
         pass  # expected: _driver is unset on the fake client, guard already passed
+
+
+def test_timeout_reaches_the_server_as_a_transaction_timeout():
+    sent = []
+
+    class Session:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_):
+            pass
+
+        def run(self, query, **params):
+            sent.append((query, params))
+            return []
+
+    class Driver:
+        def session(self, **_):
+            return Session()
+
+    client = _FakeClient()
+    client._driver = Driver()
+    client.read_only_query("MATCH (c:Company) RETURN c LIMIT 1", timeout_s=3, ticker="TCS")
+    [(query, params)] = sent
+    assert query.timeout == 3
+    assert params == {"ticker": "TCS"}
