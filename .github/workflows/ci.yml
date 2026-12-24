@@ -9,6 +9,18 @@ on:
 jobs:
   test:
     runs-on: ubuntu-latest
+    services:
+      neo4j:
+        image: neo4j:5-community
+        env:
+          NEO4J_AUTH: neo4j/corpgraph
+        ports:
+          - 7687:7687
+        options: >-
+          --health-cmd "cypher-shell -u neo4j -p corpgraph 'RETURN 1'"
+          --health-interval 5s
+          --health-timeout 10s
+          --health-retries 24
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -22,3 +34,5 @@ jobs:
       - run: pip install -r requirements.txt pytest ruff==0.16.0
       - run: ruff check . --ignore E501
       - run: pytest tests/ -v
+      - name: The evaluation's own answers are right (needs no model)
+        run: python -m eval.run --reference

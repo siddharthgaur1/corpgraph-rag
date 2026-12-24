@@ -91,6 +91,11 @@ streamlit run app.py           # interactive explorer with preset queries
 uvicorn api:app --reload       # POST /query, GET /entity/{name}, GET /graph/stats
 ```
 
+To use a local model instead of Claude, with [Ollama](https://ollama.com) running:
+```bash
+export OLLAMA_MODEL=qwen2.5-coder:7b
+```
+
 Optional GNN layer (`pip install -r requirements-gnn.txt`):
 ```bash
 python -m gnn.link_predictor    # trains GATv2, prints top-10 suspicious missing links
@@ -114,18 +119,39 @@ pytest
 
 ## Results
 
-No accuracy number for generated-Cypher correctness or answer quality ships
-in this repo — that needs a labeled set of questions with expected Cypher
-or expected answers, which doesn't exist yet (`TODO(metric)`). What's
-verified without any LLM call: `pytest tests/test_read_only_guard.py` — the
-regression test for "the LLM can never write to the graph," independent of
-whether Neo4j is even running.
+40 questions with known answers, over a small graph of made-up companies
+([`eval/`](eval/)). A question counts as correct only if the generated query returns exactly the
+right companies, people or number.
+
+| Model | Correct | Wrong rows | Query failed to run |
+|---|---|---|---|
+| `qwen2.5-coder:7b`, local, free | **18 / 40** | 16 | 6 |
+
+A 7B model is not good enough for this. Three of the 18 are questions whose right
+answer is "nothing", which a wrong query can also return. What goes wrong, from
+[the queries it wrote](eval/results/qwen2.5-coder-7b.jsonl):
+
+- **Relationships the wrong way round**, such as `(Company)-[:SERVES_ON]->(Director)`.
+- **The wrong property or label**: `Auditor {name: ...}` where the schema says `firm_name`.
+- **Invalid Cypher**: a query that ends in `WITH`, or `{stake_pct: > 50}`.
+
+Claude, the default model, has not been measured: that needs a paid key. One run at temperature 0;
+the written answer is not scored. The same model got 19 of 40 before the examples lost their
+`$parameters`, so that fix did not raise the score.
+
+```bash
+docker run --rm -p 7687:7687 -e NEO4J_AUTH=neo4j/corpgraph neo4j:5-community   # a throwaway database
+python -m eval.run --reference                                                 # the hand-written queries: 40 / 40
+OLLAMA_MODEL=qwen2.5-coder:7b python -m eval.run --out eval/results/my-run.jsonl
+```
+
+CI runs the first check on every change, so the labels stay right.
 
 ## Limitations
 
-No measured Cypher-generation accuracy (see Results above) — correctness
-currently rests on the 15 few-shot examples and manual testing via the demo
-queries, not a scored eval set.
+- The test questions are clear and the graph has 10 companies. Real questions are vaguer, and real
+  names messier.
+- A query that fails is not retried.
 
 ## Notes on scope
 

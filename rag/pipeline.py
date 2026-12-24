@@ -14,7 +14,7 @@ from . import (
 )
 from .answer_generator import Answer
 from .cypher_generator import UnsafeCypherError
-from .llm import ClaudeLLM
+from .llm import default_llm
 
 
 @dataclass
@@ -27,7 +27,7 @@ class PipelineResult:
 
 def run_query(question: str, client: Neo4jClient | None = None, llm=None) -> PipelineResult:
     client = client or Neo4jClient()
-    llm = llm or ClaudeLLM()
+    llm = llm or default_llm()
 
     plan = query_understander.understand(question, llm)
 
