@@ -65,7 +65,7 @@ Cypher that produced it and an interactive visualization of the subgraph.
 The LLM only ever sees `graph/schema.py`'s node/edge shapes and 15 few-shot Cypher examples
 (`rag/few_shots.py`) — never write access. `CypherGenerator` fast-fails on an obvious write
 clause, but the actual guarantee is `Neo4jClient.read_only_query()`
-(`graph/neo4j_client.py`): it regex-rejects CREATE/MERGE/DELETE/SET/REMOVE/DROP/CALL,
+(`graph/neo4j_client.py`): it regex-rejects CREATE/MERGE/DELETE/SET/REMOVE/DROP/CALL and `LOAD CSV`,
 appends a LIMIT if missing, runs with a 10s timeout, and opens the Neo4j session in
 `READ` access mode. See `tests/test_read_only_guard.py`.
 

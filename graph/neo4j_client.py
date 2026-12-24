@@ -5,15 +5,15 @@ import os
 import re
 from typing import Any
 
-from neo4j import GraphDatabase
+from neo4j import GraphDatabase, Query
 
 _WRITE_CLAUSES = re.compile(
-    r"\b(CREATE|MERGE|DELETE|DETACH DELETE|SET|REMOVE|DROP|CALL\s+db\.|CALL\s+apoc\.)\b", re.IGNORECASE
+    r"\b(CREATE|MERGE|DELETE|DETACH DELETE|SET|REMOVE|DROP|CALL\s+db\.|CALL\s+apoc\.|LOAD\s+CSV)\b", re.IGNORECASE
 )
 
 
 class ReadOnlyViolation(Exception):
-    """Raised when a Cypher query generated for the RAG pipeline contains a write clause."""
+    """Raised when a generated Cypher query could write, or reach outside the graph."""
 
 
 class Neo4jClient:
@@ -32,13 +32,17 @@ class Neo4jClient:
             return [dict(r) for r in session.run(query, **params)]
 
     def read_only_query(self, query: str, timeout_s: int = 10, limit: int = 100, **params) -> list[dict[str, Any]]:
-        """The only entry point the RAG pipeline is allowed to use. Rejects anything but MATCH/RETURN traversal."""
+        """The only entry point the RAG pipeline is allowed to use. Rejects anything but MATCH/RETURN traversal.
+
+        LOAD CSV only reads, but it makes the database fetch any URL or file, so it is refused too.
+        """
         if _WRITE_CLAUSES.search(query):
-            raise ReadOnlyViolation(f"Generated Cypher contains a write clause, refusing to execute:\n{query}")
+            raise ReadOnlyViolation(f"Generated Cypher contains a forbidden clause, refusing to execute:\n{query}")
         if not re.search(r"\bLIMIT\s+\d+", query, re.IGNORECASE):
             query = f"{query.rstrip().rstrip(';')}\nLIMIT {limit}"
         with self._driver.session(default_access_mode="READ") as session:
-            result = session.run(query, timeout=timeout_s, **params)
+            # The timeout belongs to Query: as an argument of run() it would only be a query parameter.
+            result = session.run(Query(query, timeout=timeout_s), **params)
             return [dict(r) for r in result]
 
     def stats(self) -> dict:

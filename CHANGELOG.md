@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+- 2026-12-24: Fixed the query timeout, which never applied: it was sent as a query parameter, and a query with a 2 s limit ran for 41 s.
+- 2026-12-24: The read-only guard refuses `LOAD CSV`, which let a generated query make the database fetch any URL.
+- 2026-12-24: The few-shot examples hold values in place of `$parameters`. Nothing filled those in, so a query that copied one failed.
 - 2026-08-27: Pinned `requirements.txt` to versions verified against the test suite.
 - 2026-08-27: Added CI/Python/license/Neo4j badges and a real app screenshot to the README.
 - 2026-08-22: Added a portfolio nav link and CI/license badges.

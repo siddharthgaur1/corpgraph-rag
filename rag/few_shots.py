@@ -2,6 +2,8 @@
 
 Every example is a MATCH/RETURN-only traversal against the schema in graph/schema.py —
 no CREATE/MERGE/DELETE, matching the read-only contract enforced in Neo4jClient.read_only_query.
+They hold values, never $parameters: the pipeline runs the generated text as it is, and a model
+copies what the examples do.
 """
 
 FEW_SHOTS = [
@@ -26,19 +28,19 @@ LIMIT 50
 """.strip(),
     },
     {
-        "question": "Which companies has director X served on the board of?",
+        "question": "Which companies has Jane Doe served on the board of?",
         "cypher": """
-MATCH (d:Director {name: $director_name})-[s:SERVES_ON]->(c:Company)
+MATCH (d:Director {name: 'Jane Doe'})-[s:SERVES_ON]->(c:Company)
 RETURN c.name AS company, c.ticker AS ticker, s.designation AS designation, s.from_date AS from_date, s.to_date AS to_date
 ORDER BY s.from_date DESC
 LIMIT 50
 """.strip(),
     },
     {
-        "question": "Find common directors between company A and company B.",
+        "question": "Find common directors between TCS and Infosys.",
         "cypher": """
-MATCH (d:Director)-[:SERVES_ON]->(c1:Company {ticker: $ticker_a})
-MATCH (d)-[:SERVES_ON]->(c2:Company {ticker: $ticker_b})
+MATCH (d:Director)-[:SERVES_ON]->(c1:Company {ticker: 'TCS'})
+MATCH (d)-[:SERVES_ON]->(c2:Company {ticker: 'INFY'})
 RETURN d.name AS director, d.din AS din
 LIMIT 50
 """.strip(),
@@ -53,26 +55,26 @@ LIMIT 10
 """.strip(),
     },
     {
-        "question": "Show all SEBI orders naming director X.",
+        "question": "Show all SEBI orders naming Jane Doe.",
         "cypher": """
-MATCH (d:Director {name: $director_name})-[:NAMED_IN]->(o:SEBIOrder)
+MATCH (d:Director {name: 'Jane Doe'})-[:NAMED_IN]->(o:SEBIOrder)
 RETURN o.order_id AS order_id, o.date AS date, o.violation_type AS violation_type, o.penalty_amount AS penalty_amount, o.summary AS summary
 ORDER BY o.date DESC
 LIMIT 50
 """.strip(),
     },
     {
-        "question": "Which companies are peers of company X?",
+        "question": "Which companies are peers of Wipro?",
         "cypher": """
-MATCH (c:Company {ticker: $ticker})-[:PEER_OF]->(peer:Company)
+MATCH (c:Company {ticker: 'WIPRO'})-[:PEER_OF]->(peer:Company)
 RETURN peer.name AS peer, peer.ticker AS ticker, peer.sector AS sector, peer.market_cap AS market_cap
 LIMIT 25
 """.strip(),
     },
     {
-        "question": "Which mutual funds hold the largest stake in company X?",
+        "question": "Which mutual funds hold the largest stake in Wipro?",
         "cypher": """
-MATCH (m:MutualFund)-[i:INVESTED_IN]->(c:Company {ticker: $ticker})
+MATCH (m:MutualFund)-[i:INVESTED_IN]->(c:Company {ticker: 'WIPRO'})
 RETURN m.name AS fund, m.amc AS amc, i.units AS units, i.value AS value
 ORDER BY i.value DESC
 LIMIT 25
@@ -101,9 +103,9 @@ LIMIT 25
 """.strip(),
     },
     {
-        "question": "What is the full profile of company X (directors, auditor, promoters, SEBI orders)?",
+        "question": "What is the full profile of TCS (directors, auditor, promoters, SEBI orders)?",
         "cypher": """
-MATCH (c:Company {ticker: $ticker})
+MATCH (c:Company {ticker: 'TCS'})
 OPTIONAL MATCH (c)<-[:SERVES_ON]-(d:Director)
 OPTIONAL MATCH (c)<-[:AUDITS]-(a:Auditor)
 OPTIONAL MATCH (c)<-[:HOLDS]-(p:Promoter)
@@ -123,17 +125,17 @@ LIMIT 15
 """.strip(),
     },
     {
-        "question": "Show the 2-hop network around company X (directors, auditors, peers).",
+        "question": "Show the 2-hop network around TCS (directors, auditors, peers).",
         "cypher": """
-MATCH (c:Company {ticker: $ticker})-[r]-(n)
+MATCH (c:Company {ticker: 'TCS'})-[r]-(n)
 RETURN c, r, n
 LIMIT 100
 """.strip(),
     },
     {
-        "question": "Which companies in sector Y were penalized by SEBI for a specific violation type?",
+        "question": "Which Technology companies were penalized by SEBI for insider trading?",
         "cypher": """
-MATCH (c:Company {sector: $sector})-[:PENALIZED_BY]->(o:SEBIOrder {violation_type: $violation_type})
+MATCH (c:Company {sector: 'Technology'})-[:PENALIZED_BY]->(o:SEBIOrder {violation_type: 'insider trading'})
 RETURN c.name AS company, c.ticker AS ticker, o.order_id AS order_id, o.date AS date, o.penalty_amount AS penalty_amount
 ORDER BY o.date DESC
 LIMIT 25

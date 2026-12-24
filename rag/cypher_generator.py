@@ -27,7 +27,7 @@ Relationships: (Director)-[:SERVES_ON {from_date, to_date, designation}]->(Compa
 
 _PROMPT_TEMPLATE = """You write read-only Cypher queries for a Neo4j graph of Indian corporate entities.
 Rules: MATCH/OPTIONAL MATCH/WHERE/WITH/RETURN/ORDER BY/LIMIT only. Never CREATE, MERGE, DELETE, SET, REMOVE, or CALL.
-Always include a LIMIT clause (100 max). Output ONLY the Cypher query, no prose, no markdown fences.
+Always include a LIMIT clause (100 max). Write values into the query; never use $parameters. Output ONLY the Cypher query, no prose, no markdown fences.
 
 {schema}
 
@@ -41,7 +41,7 @@ Cypher:"""
 _ALLOWED_CLAUSES = re.compile(
     r"^\s*(MATCH|OPTIONAL MATCH|WHERE|WITH|RETURN|ORDER BY|LIMIT|AND|OR|UNWIND)\b", re.IGNORECASE
 )
-_FORBIDDEN = re.compile(r"\b(CREATE|MERGE|DELETE|SET|REMOVE|DROP|CALL)\b", re.IGNORECASE)
+_FORBIDDEN = re.compile(r"\b(CREATE|MERGE|DELETE|SET|REMOVE|DROP|CALL|LOAD\s+CSV)\b", re.IGNORECASE)
 
 
 class UnsafeCypherError(Exception):
@@ -61,7 +61,7 @@ def generate(plan: QueryPlan, llm) -> str:
     )
     cypher = _strip_fences(llm.complete(prompt)).strip()
     if _FORBIDDEN.search(cypher):
-        raise UnsafeCypherError(f"Generated query contains a write clause:\n{cypher}")
+        raise UnsafeCypherError(f"Generated query contains a forbidden clause:\n{cypher}")
     return cypher
 
 
