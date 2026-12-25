@@ -13,7 +13,7 @@ Cypher that produced it and an interactive visualization of the subgraph.
 
 ![corpgraph-rag Streamlit explorer with preset investigative queries](docs/screenshots/app.png)
 
-<sub>The explorer against a real, freshly-ingested graph (20 NIFTY-seed companies via yfinance) — no LLM call made for this screenshot, since answering a query needs a paid Anthropic key.</sub>
+<sub>The explorer's start page. No LLM call was made for this screenshot, since answering a query needs a paid Anthropic key.</sub>
 
 ## Architecture
 
